@@ -1,0 +1,36 @@
+{
+  "name": "klb-hotel",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "apk": "npm run build && cap sync android && cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.3",
+    "@capacitor/core": "^6.2.3",
+    "bcryptjs": "^3.0.2",
+    "convex": "1.49.0",
+    "lucide-react": "^1.66.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.6"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.3",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
+    "@vitejs/plugin-react": "^4.7.0",
+    "convex-test": "^0.0.41",
+    "jsdom": "^25.0.1",
+    "node": "^22.24.0",
+    "prettier": "^3.10.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}
