@@ -167,11 +167,14 @@ export default defineSchema({
   ...Mi,
   klbUsers: defineTable({
     name: s,
-    email: s,
+    email: opt(s),
+    phone: opt(s),
     hash: s,
     role: s,
     online: b,
-  }).index("email", ["email"]),
+  })
+    .index("email", ["email"])
+    .index("phone", ["phone"]),
   klbSessions: defineTable({
     key: s,
     user: v.id("klbUsers"),

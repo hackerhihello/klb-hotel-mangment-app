@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { ConvexClient } from "convex/browser";
+import { ConvexClient, ConvexHttpClient } from "convex/browser";
 import { anyApi } from "convex/server";
+import { address, mobile } from "../convex/contacts";
 import {
   catalog,
   team,
@@ -13,8 +14,32 @@ export const admin = location.pathname.startsWith("/admin");
 export const demo = localStorage.klbMode
   ? localStorage.klbMode === "demo"
   : import.meta.env.VITE_DEMO === "true";
-export function switchMode() {
+const url =
+  import.meta.env.VITE_CONVEX_URL ||
+  "https://tangible-sheep-706.eu-west-1.convex.cloud";
+function clearSession() {
+  for (const key of ["cart", "klbRole", "klbResume", "klbSignIn"]) {
+    sessionStorage.removeItem(key);
+  }
+}
+export async function switchMode() {
+  const token = localStorage.klbToken;
+  clearSession();
+  localStorage.removeItem("klbToken");
   localStorage.klbMode = demo ? "live" : "demo";
+  if (demo) sessionStorage.klbSignIn = "1";
+  // Older builds could leave a live session behind when entering the demo.
+  // An unavailable server must never prevent a local exit.
+  if (token) {
+    const revoke = new ConvexHttpClient(url).mutation(anyApi.klbHotel.change, {
+      token,
+      p: { action: "logout" },
+    });
+    await Promise.race([
+      revoke.catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 1800)),
+    ]);
+  }
   location.reload();
 }
 export const roles = ["Guest", "Staff", "Driver", "Admin"];
@@ -30,12 +55,7 @@ const sample = () =>
     users,
     orders: [],
   };
-const client = demo
-  ? null
-  : new ConvexClient(
-      import.meta.env.VITE_CONVEX_URL ||
-        "https://tangible-sheep-706.eu-west-1.convex.cloud",
-    );
+const client = demo ? null : new ConvexClient(url);
 const identity = () => sessionStorage.klbRole || (admin ? "3" : "0");
 function preview() {
   const { items, users, orders } = sample(),
@@ -59,6 +79,16 @@ function preview() {
 export function useData() {
   const [data, set] = useState(demo ? preview : null),
     [error, fail] = useState("");
+  useEffect(() => {
+    const syncSession = ({ key }) => {
+      if (key === "klbMode" || key === "klbToken") {
+        clearSession();
+        location.reload();
+      }
+    };
+    window.addEventListener("storage", syncSession);
+    return () => window.removeEventListener("storage", syncSession);
+  }, []);
   useEffect(() => {
     if (demo) {
       const refresh = () => set(preview());
@@ -88,6 +118,13 @@ export function useData() {
     };
   }, []);
   async function change(p) {
+    if (!demo && p.action === "createStaff") {
+      const { action, ...fields } = p;
+      return client.action(anyApi.klbAuth.createStaff, {
+        ...fields,
+        token: localStorage.klbToken || "",
+      });
+    }
     if (!demo)
       return client.mutation(anyApi.klbHotel.change, {
         token: localStorage.klbToken || "",
@@ -98,7 +135,30 @@ export function useData() {
       u = users.find((x) => x.id === identity());
     const user = users.find((x) => x.id === p.id),
       o = orders.find((x) => x.id === p.id);
-    if (p.action === "create")
+    if (p.action === "createStaff" || p.action === "contacts") {
+      if (u.role !== "Admin") throw Error("Administrator access required");
+      const phone = p.phone.trim() ? mobile(p.phone) : "",
+        email = p.email.trim() ? address(p.email) : "";
+      if (!phone && !email) throw Error("Keep at least one sign-in method");
+      if (
+        users.some(
+          (x) =>
+            x.id !== p.id &&
+            ((phone && x.phone === phone) || (email && x.email === email)),
+        )
+      )
+        throw Error("Mobile number or email is already linked");
+      if (user) Object.assign(user, { phone, email });
+      else
+        users.push({
+          id: crypto.randomUUID(),
+          name: p.name,
+          phone,
+          email,
+          role: p.role,
+          online: false,
+        });
+    } else if (p.action === "create")
       orders.unshift({
         ...createOrder(u, p, items, orders),
         id: crypto.randomUUID(),

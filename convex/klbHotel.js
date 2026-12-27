@@ -2,8 +2,10 @@ import {
   queryGeneric as query,
   mutationGeneric as mutation,
   internalMutationGeneric as internalMutation,
+  internalQueryGeneric as internalQuery,
 } from "convex/server";
 import { v, ConvexError } from "convex/values";
+import { address, mobile } from "./contacts";
 import {
   catalog,
   team,
@@ -23,28 +25,76 @@ const byEmail = (db, email, table = "klbUsers") =>
     .withIndex("email", (q) => q.eq("email", email))
     .unique();
 const safe = ({ _id, name, role, online }) => ({ id: _id, name, role, online });
+const byPhone = (db, phone) =>
+  db
+    .query("klbUsers")
+    .withIndex("phone", (q) => q.eq("phone", phone))
+    .unique();
+const byLogin = (db, login) =>
+  login.includes("@") ? byEmail(db, login) : byPhone(db, login);
+async function adminOnly(db, token) {
+  const { user } = await identify(db, token);
+  if (user?.role !== "Admin")
+    throw new ConvexError("Administrator access required");
+}
+export const requireAdmin = internalQuery({
+  args: { token: v.string() },
+  handler: async ({ db }, { token }) => {
+    await adminOnly(db, token);
+    return true;
+  },
+});
+async function uniqueContacts(db, phone, email, id) {
+  const numberOwner = phone && (await byPhone(db, phone));
+  const emailOwner = email && (await byEmail(db, email));
+  if (numberOwner && numberOwner._id !== id)
+    throw new ConvexError("This mobile number is already linked to an account");
+  if (emailOwner && emailOwner._id !== id)
+    throw new ConvexError("This email is already linked to an account");
+}
+export const insertStaff = internalMutation({
+  args: {
+    token: v.string(),
+    name: v.string(),
+    phone: v.string(),
+    email: v.optional(email),
+    hash: v.string(),
+    role: v.union(v.literal("Staff"), v.literal("Driver")),
+  },
+  handler: async ({ db }, { token, ...staff }) => {
+    await adminOnly(db, token);
+    await uniqueContacts(db, staff.phone, staff.email);
+    return db.insert("klbUsers", { ...staff, online: false });
+  },
+});
 export const attempt = internalMutation({
   args: { email },
   handler: async ({ db }, { email }) => {
-    const a = await byEmail(db, email, "klbAttempts"),
+    const account = await byLogin(db, email);
+    // Both identifiers share the same attempt limit.
+    const identifier = account?._id ?? email;
+    const a = await byEmail(db, identifier, "klbAttempts"),
       time = Date.now();
     if (a && time - a.time < 600000) {
       if (a.count >= 10) return false;
       await db.patch(a._id, { count: a.count + 1 });
     } else if (a) await db.patch(a._id, { count: 1, time });
-    else await db.insert("klbAttempts", { email, count: 1, time });
-    return await byEmail(db, email);
+    else await db.insert("klbAttempts", { email: identifier, count: 1, time });
+    return account;
   },
 });
 export const session = internalMutation({
   args: {
     email,
     key,
+    userId: v.optional(v.id("klbUsers")),
     name: v.optional(v.string()),
     hash: v.optional(v.string()),
   },
-  handler: async ({ db }, { email, key, name, hash }) => {
-    const account = await byEmail(db, email);
+  handler: async ({ db }, { email, key, name, hash, userId }) => {
+    const account = await byLogin(db, email);
+    if (!hash && (!account || account._id !== userId))
+      throw new ConvexError("Please sign in again");
     if (hash && account) throw new ConvexError("Sign in instead");
     const user =
       account?._id ??
@@ -131,7 +181,9 @@ export const view = query({
       users = (await db.query("klbUsers").collect())
         .filter((u) => user.role === "Admin" || u.role === "Driver")
         .map((u) =>
-          user.role === "Admin" ? { ...safe(u), email: u.email } : safe(u),
+          user.role === "Admin"
+            ? { ...safe(u), email: u.email ?? "", phone: u.phone ?? "" }
+            : safe(u),
         );
     } else if (user) {
       const index = user.role === "Driver" ? "driver" : "owner";
@@ -177,6 +229,17 @@ export const change = mutation({
       if (p.action === "online") {
         check(u.role === "Driver");
         await db.patch(u.id, { online: !u.online });
+        return;
+      }
+      if (p.action === "contacts") {
+        check(u.role === "Admin");
+        const id = db.normalizeId("klbUsers", p.id);
+        check(id && (await db.get(id)));
+        const phone = p.phone?.trim() ? mobile(p.phone) : undefined;
+        const email = p.email?.trim() ? address(p.email) : undefined;
+        check(phone || email, "Keep at least one sign-in method");
+        await uniqueContacts(db, phone, email, id);
+        await db.patch(id, { email, phone });
         return;
       }
       if (p.action === "role") {

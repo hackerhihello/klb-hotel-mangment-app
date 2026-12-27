@@ -107,3 +107,68 @@ it("runs Convex registration, access controls, inventory, booking and cancellati
   await change({ action: "logout" });
   expect((await view()).user).toBeNull();
 }, 20000);
+
+it("only lets admins provision staff, supports both identifiers and phone-only drivers", async () => {
+  const t = convexTest(schema, modules),
+    api = anyApi.klbHotel,
+    auth = anyApi.klbAuth;
+  const password = "test-password-123",
+    email = "manager@example.invalid";
+  const token = await t.action(auth.login, {
+    name: "Manager",
+    email,
+    password,
+  });
+  const fields = {
+    token,
+    role: "Staff",
+    name: "Front desk",
+    password,
+    phone: "+91 90000 00001",
+    email: "DESK@example.invalid",
+  };
+  const create = (extra = {}) =>
+    t.action(auth.createStaff, { ...fields, ...extra });
+  await expect(create()).rejects.toThrow(/Administrator/);
+  await t.mutation(api.promote, { email });
+  const id = await create();
+  const view = (token) => t.query(api.view, { token });
+  expect((await view(token)).user.role).toBe("Admin");
+  expect((await view(token)).users.find((x) => x.id === id)).not.toHaveProperty(
+    "hash",
+  );
+  const signIn = (email) => t.action(auth.login, { email, password });
+  const staff = await signIn("9000000001");
+  expect((await view(staff)).user).toMatchObject({ id, role: "Staff" });
+  expect((await view(await signIn("desk@example.invalid"))).user.id).toBe(id);
+  await expect(create({ token: staff })).rejects.toThrow(/Administrator/);
+  await expect(create({ email: "", phone: "09000000001" })).rejects.toThrow(
+    /mobile number/,
+  );
+  await expect(create({ phone: "9000000002" })).rejects.toThrow(/email/);
+  await expect(create({ phone: "123" })).rejects.toThrow(/10-digit/);
+  await expect(
+    t.action(auth.login, { email: "9000000001", password: "incorrect123" }),
+  ).rejects.toThrow(/password/);
+  const driver = await create({
+    role: "Driver",
+    phone: "9000000002",
+    email: "",
+  });
+  expect((await view(await signIn("+919000000002"))).user).toMatchObject({
+    id: driver,
+    role: "Driver",
+  });
+  const p = {
+    action: "contacts",
+    id: driver,
+    phone: "9000000002",
+    email: "rider@example.invalid",
+  };
+  await expect(t.mutation(api.change, { token: staff, p })).rejects.toThrow();
+  await t.mutation(api.change, { token, p });
+  expect((await view(await signIn(p.email))).user.id).toBe(driver);
+  await expect(
+    t.mutation(api.change, { token, p: { ...p, email: "", phone: "" } }),
+  ).rejects.toThrow();
+}, 30000);

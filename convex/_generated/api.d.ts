@@ -15,6 +15,7 @@ import type * as _legacy_R2XPU4H2 from "../_legacy/R2XPU4H2.js";
 import type * as _legacy_WGIPA32L from "../_legacy/WGIPA32L.js";
 import type * as auth from "../auth.js";
 import type * as authCrypto from "../authCrypto.js";
+import type * as contacts from "../contacts.js";
 import type * as hotel from "../hotel.js";
 import type * as http from "../http.js";
 import type * as klbAuth from "../klbAuth.js";
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   "_legacy/WGIPA32L": typeof _legacy_WGIPA32L;
   auth: typeof auth;
   authCrypto: typeof authCrypto;
+  contacts: typeof contacts;
   hotel: typeof hotel;
   http: typeof http;
   klbAuth: typeof klbAuth;

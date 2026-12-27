@@ -1,6 +1,28 @@
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Coffee,
+  Sunrise,
+  CookingPot,
+  Sandwich,
+  Candy,
+  Soup,
+  Flame,
+  CircleDot,
+  Wheat,
+  Salad,
+  UtensilsCrossed,
+  PackageOpen,
+  Leaf,
+  Croissant,
+  IceCreamCone,
+  UserPlus,
+  ContactRound,
+  Eye,
+  EyeOff,
+  ConciergeBell,
+  Bike,
+  ChevronDown,
   BedDouble,
   Utensils,
   ClipboardList,
@@ -46,6 +68,35 @@ const pics = {
   Curries: "indian_curries",
 };
 const values = (e) => Object.fromEntries(new FormData(e.currentTarget));
+const icons = {
+  "Hot Beverages": Coffee,
+  Breakfast: Sunrise,
+  "South Indian Meals": CookingPot,
+  "Dosa Items": Sandwich,
+  Sweets: Candy,
+  "North Indian Meals": UtensilsCrossed,
+  "Chinese Starters": Flame,
+  Papads: CircleDot,
+  "Fried Rice": Salad,
+  Soup,
+  Noodles: Wheat,
+  "Chinese Combos": PackageOpen,
+  Curries: CookingPot,
+  "Dal Specials": Leaf,
+  Roti: Croissant,
+  Desserts: IceCreamCone,
+  All: LayoutGrid,
+};
+const serviceIcons = {
+  "Room service": ConciergeBell,
+  "Dine-in": Utensils,
+  Pickup: ShoppingBag,
+  Delivery: Bike,
+};
+function FoodIcon({ category }) {
+  const Icon = icons[category] || Utensils;
+  return <Icon aria-hidden="true" />;
+}
 const id = (o) => "#" + o.id.slice(-6).toUpperCase();
 function Brand() {
   return (
@@ -60,7 +111,9 @@ function Brand() {
 export function App() {
   const { data, change, error } = useData();
   const [page, go] = useState(""),
-    [modal, open] = useState(""),
+    [modal, open] = useState(() =>
+      !demo && !admin && sessionStorage.klbSignIn ? "account" : "",
+    ),
     [message, say] = useState(""),
     [busy, lock] = useState(false),
     [register, signup] = useState(false);
@@ -74,11 +127,15 @@ export function App() {
     [guests, count] = useState(2);
   const [resume, setResume] = useState(null);
   useEffect(() => {
+    if (data && !demo) sessionStorage.removeItem("klbSignIn");
+  }, [data]);
+  useEffect(() => {
     if (!data?.user || !sessionStorage.klbResume) return;
     const saved = JSON.parse(sessionStorage.klbResume);
     sessionStorage.removeItem("klbResume");
     if (admin || data.user.role === "Driver") return;
     if (saved.cart) {
+      if (modes.includes(saved.mode)) serve(saved.mode);
       open("cart");
       return;
     }
@@ -156,6 +213,16 @@ export function App() {
       : []),
   ];
   const active = nav.some(([n]) => n === page) ? page : nav[0][0];
+  function selectCategory(c) {
+    pick(c);
+    find("");
+    open("");
+    requestAnimationFrame(() =>
+      document
+        .getElementById("menu-tools")
+        ?.scrollIntoView?.({ block: "start" }),
+    );
+  }
   function visit(n) {
     go(n);
     open("");
@@ -181,7 +248,11 @@ export function App() {
           <Minus />
         </button>
         {cart[item.id]}
-        <button aria-label="Add one" onClick={() => step(item, 1)}>
+        <button
+          aria-label="Add one"
+          disabled={cart[item.id] >= 50}
+          onClick={() => step(item, 1)}
+        >
           <Plus />
         </button>
       </div>
@@ -207,7 +278,10 @@ export function App() {
       <input
         placeholder={active === "Dining" ? "Search dishes…" : "Search…"}
         value={search}
-        onChange={(e) => find(e.target.value)}
+        onChange={(e) => {
+          find(e.target.value);
+          if (active === "Dining") pick("All");
+        }}
       />
     </label>
   );
@@ -228,6 +302,7 @@ export function App() {
             Local demo · Use fictional details only. Changes stay on this
             device.
           </p>
+          <button onClick={switchMode}>Exit demo</button>
           {users.map((x) => (
             <button className="line" key={x.id} onClick={() => role(x.id)}>
               {x.name} · {x.role}
@@ -275,14 +350,21 @@ export function App() {
             </label>
           )}
           <label>
-            Email
-            <input type="email" name="email" required />
+            {register ? "Email" : "Email or mobile number"}
+            <input
+              type={register ? "email" : "text"}
+              name="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              required
+            />
           </label>
           <label>
             Password
             <input
               name="password"
               type="password"
+              autoComplete={register ? "new-password" : "current-password"}
               required
               minLength="10"
               placeholder="At least 10 characters"
@@ -306,9 +388,11 @@ export function App() {
           <ArrowRight />
         </a>
       )}
-      <button className="text" onClick={switchMode}>
-        {demo ? "Connect to Convex" : "Open local demo"}
-      </button>
+      {!demo && !u && (
+        <button className="text" onClick={switchMode}>
+          Open local demo
+        </button>
+      )}
     </>
   );
   const toast = message && <aside role="status">{message}</aside>;
@@ -317,6 +401,11 @@ export function App() {
       <center>
         <Brand />
         <p>Administrator access required</p>
+        {u && (
+          <a className="line" href="/">
+            Open {u.role} workspace <ArrowRight />
+          </a>
+        )}
         {account}
         {toast}
       </center>
@@ -374,6 +463,14 @@ export function App() {
           </div>
         </div>
       </header>
+      {demo && (
+        <div className="demo-bar">
+          <span>Demo mode · {u.role}</span>
+          <button onClick={switchMode}>
+            Exit demo <ArrowRight />
+          </button>
+        </div>
+      )}
       <main className="wrap">
         {active === "Orders" && (
           <section className="overview">
@@ -425,26 +522,47 @@ export function App() {
             </section>
             <div className="heading">
               <h2>Restaurant menu</h2>
-              {searchBox}
+              <em>{dishes.length} dishes</em>
             </div>
-            <div className="tabs">
-              {cats.map((c) => (
-                <button
-                  key={c}
-                  className={category === c ? "on" : ""}
-                  onClick={() => pick(c)}
-                >
-                  {c === "All" && <LayoutGrid />}
-                  {c}
+            <div className="services" role="group" aria-label="Order type">
+              {modes.map((m) => {
+                const Icon = serviceIcons[m];
+                return (
+                  <button
+                    key={m}
+                    aria-pressed={m === mode}
+                    onClick={() => serve(m)}
+                  >
+                    <Icon />
+                    {m}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="menu-tools" id="menu-tools">
+              {searchBox}
+              <button className="categories" onClick={() => open("categories")}>
+                <LayoutGrid />
+                Categories <ChevronDown />
+              </button>
+              {category !== "All" && (
+                <button className="reset-filter" onClick={() => pick("All")}>
+                  {category}
+                  <X />
                 </button>
-              ))}
+              )}
+              {search && (
+                <button className="reset-filter" onClick={() => find("")}>
+                  Clear search <X />
+                </button>
+              )}
             </div>
             {category === "All" && !search && (
               <div className="featured">
                 {Object.entries(pics)
                   .filter(([k]) => cats.includes(k) && k !== "Dosa Items")
                   .map(([k, p]) => (
-                    <button key={k} onClick={() => pick(k)}>
+                    <button key={k} onClick={() => selectCategory(k)}>
                       <img src={"/" + p + ".png"} alt="" />
                       {k}
                       <ChevronRight />
@@ -460,7 +578,8 @@ export function App() {
                 const group = list.filter((i) => i.category === c);
                 return group.length ? (
                   <section key={c}>
-                    <h3>
+                    <h3 className="food-title">
+                      <FoodIcon category={c} />
                       {c} <em>{group.length}</em>
                     </h3>
                     <div className="grid">
@@ -617,26 +736,44 @@ export function App() {
                   ))}
               </>
             ) : active === "People" ? (
-              users.filter(matches).map((x) => (
-                <article key={x.id} className="row">
-                  <div>
-                    <b>{x.name}</b>
-                    <p>
-                      {x.email} {x.online && "Online"}
-                    </p>
-                  </div>
-                  <select
-                    aria-label="Role"
-                    disabled={u.id === x.id}
-                    value={x.role}
-                    onChange={(e) => act(x, "role", { role: e.target.value })}
-                  >
-                    {roles.map((r) => (
-                      <option key={r}>{r}</option>
-                    ))}
-                  </select>
-                </article>
-              ))
+              <>
+                <button
+                  className="new-staff"
+                  onClick={() => open("createStaff")}
+                >
+                  <UserPlus />
+                  Create staff account
+                </button>
+                {users.filter(matches).map((x) => (
+                  <article key={x.id} className="row person">
+                    <div>
+                      <b>{x.name}</b>
+                      <p>
+                        {[x.phone, x.email, x.online && "Online"]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <button
+                      className="quiet"
+                      onClick={() => open({ person: x })}
+                    >
+                      <ContactRound />
+                      Edit login
+                    </button>
+                    <select
+                      aria-label="Role"
+                      disabled={u.id === x.id}
+                      value={x.role}
+                      onChange={(e) => act(x, "role", { role: e.target.value })}
+                    >
+                      {roles.map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
+                    </select>
+                  </article>
+                ))}
+              </>
             ) : active === "Catalog" ? (
               <>
                 <div className="tools">
@@ -744,7 +881,47 @@ export function App() {
             >
               <X />
             </button>
-            {modal === "account" ? (
+            {modal === "categories" ? (
+              <>
+                <h2>Categories</h2>
+                <div className="category-grid">
+                  {cats.map((c) => (
+                    <button
+                      key={c}
+                      aria-pressed={category === c}
+                      onClick={() => selectCategory(c)}
+                    >
+                      <FoodIcon category={c} />
+                      <span>{c === "All" ? "All dishes" : c}</span>
+                      <small>
+                        {c === "All"
+                          ? dishes.length
+                          : dishes.filter((i) => i.category === c).length}
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : manager && (modal === "createStaff" || modal.person) ? (
+              <StaffForm
+                person={modal.person}
+                busy={busy}
+                save={(p) =>
+                  run(
+                    async () => {
+                      await change(p);
+                      find("");
+                      open("");
+                    },
+                    modal.person
+                      ? "Login updated"
+                      : demo
+                        ? "Demo profile added"
+                        : "Staff account created",
+                  )
+                }
+              />
+            ) : modal === "account" ? (
               account
             ) : edit ? (
               <Editor
@@ -869,7 +1046,7 @@ export function App() {
                   ) : (
                     <button
                       onClick={() => {
-                        setResume({ cart: true });
+                        setResume({ cart: true, mode });
                         open("account");
                       }}
                     >
@@ -1004,6 +1181,105 @@ function Order({ o, act, staff, driver, users, busy }) {
           )}
       </div>
     </article>
+  );
+}
+function StaffForm({ person, busy, save }) {
+  const [visible, show] = useState(false);
+  return (
+    <form
+      className="staff-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fields = values(e);
+        save(
+          person
+            ? { action: "contacts", id: person.id, ...fields }
+            : { action: "createStaff", ...fields },
+        );
+      }}
+    >
+      <h2>{person ? "Edit login" : "Create staff account"}</h2>
+      {person ? (
+        <b>
+          {person.name} · {person.role}
+        </b>
+      ) : (
+        <>
+          <label>
+            Full name
+            <input
+              name="name"
+              required
+              minLength="2"
+              maxLength="70"
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            Account role
+            <select name="role">
+              <option>Staff</option>
+              <option>Driver</option>
+            </select>
+          </label>
+        </>
+      )}
+      <label>
+        Mobile number
+        <input
+          type="tel"
+          name="phone"
+          defaultValue={person?.phone}
+          required={!person}
+          placeholder="10 digits or +91"
+          maxLength="20"
+          autoComplete="off"
+        />
+      </label>
+      <label>
+        Email (optional)
+        <input
+          type="email"
+          name="email"
+          defaultValue={person?.email}
+          maxLength="150"
+          autoComplete="off"
+        />
+      </label>
+      {!person && !demo && (
+        <div className="password-field">
+          <label>
+            Password
+            <input
+              name="password"
+              type={visible ? "text" : "password"}
+              minLength="10"
+              required
+              autoComplete="new-password"
+              placeholder="At least 10 characters"
+            />
+          </label>
+          <button
+            className="quiet"
+            type="button"
+            aria-label={visible ? "Hide password" : "Show password"}
+            onClick={() => show(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </button>
+        </div>
+      )}
+      <p>
+        {demo
+          ? "Demo profiles stay on this device. Exit demo to create real staff credentials."
+          : person
+            ? "Keep at least one sign-in method. The password stays the same."
+            : "Share the password privately with this person. They can sign in with their mobile number or linked email."}
+      </p>
+      <button disabled={busy}>
+        {person ? "Save login" : demo ? "Add demo profile" : "Create account"}
+      </button>
+    </form>
   );
 }
 function Editor({ item: i, save }) {

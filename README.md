@@ -6,7 +6,7 @@ The Android project uses Capacitor, JDK 17, Android SDK 34 and Gradle 8.14.3. Ru
 
 ## Accounts
 
-The initial development manager login is in .env.admin.local on this computer. Keep this file private. Sign in at /admin. Guests register from the app. To add staff or a driver, have them register as a guest, verify their identity, then assign their role in People. Drivers go online from Deliveries. Staff can assign online drivers. Ready deliveries without a driver are offered to online drivers.
+The initial development manager login is in .env.admin.local on this computer. Keep this file private. Sign in at /admin. Guests register from the app. As an admin, open People in the app or website and select Create staff account. Choose Staff or Driver, enter the name, a unique Indian mobile number, an optional email and a password of at least 10 characters. Share the password privately. The staff member can sign in to the app with either linked identifier and the same password. People → Edit login lets an admin link a number or email to an existing account. Use live mode for credentials. Demo profiles are local only. Drivers go online from Deliveries. Staff can assign online drivers. Ready deliveries without a driver are offered to online drivers.
 
 Catalog allows editing prices, room inventory, capacity and availability. Check all sample rooms, rates and menu prices before accepting real bookings. Rooms are booked by type, with a 30-night maximum and India time. Order totals are in rupees. Staff record receipts manually. Printing uses the browser print dialog. Reports cover all records.
 
@@ -16,7 +16,7 @@ The build connects to the supplied tangible-sheep-706 development deployment. Th
 
 Use the project-local Node 22 CLI with authorized Convex credentials. Deploy from the combined project only. Publishing the earlier backend folder on its own could remove the new functions. The internal klbHotel:seed mutation inserts missing reference dishes and optionally sample rooms. It has already run. Never put a deployment key in the frontend.
 
-The local demo uses browser storage and is isolated from Convex. Select Connect to Convex in the account menu to return. Only fictional information should be used in demo mode.
+The local demo uses browser storage and is isolated from Convex. Tap Exit demo below the header or Exit demo in the account menu to return to live sign-in. The demo cart clears on exit. Sample records stay on this device until you select Reset sample data. Only fictional information should be used in demo mode.
 
 ## Images
 
