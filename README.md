@@ -1,5 +1,5 @@
 # KLB Hotel
-
+ 
 The Android app and web interface share one React project. The website uses / for the app and /admin for the administrator panel. Run npm ci with Node 22 and npm run dev for development. Run npm test for local tests, npm run build for the website and npm run preview for a local preview. A static host should serve index.html at /admin too. The supplied KLB-Website.zip contains that extra entry.
 
 The Android project uses Capacitor, JDK 17, Android SDK 34 and Gradle 8.14.3. Run npm run apk on Windows. The debug APK is for testing. A store release needs production signing.
