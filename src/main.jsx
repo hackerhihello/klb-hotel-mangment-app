@@ -393,6 +393,10 @@ export function App() {
           Open local demo
         </button>
       )}
+      <div className="tools">
+        <a href="/privacy.html">Privacy policy</a>
+        <a href="/delete-account.html">Delete account</a>
+      </div>
     </>
   );
   const toast = message && <aside role="status">{message}</aside>;

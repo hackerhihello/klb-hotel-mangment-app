@@ -3,3 +3,10 @@ dist/
 .env*
 *.apk
 *.local
+*.keystore
+*.p12
+*.jks
+*.aab
+key.properties
+play-store/private/
+play-store/
